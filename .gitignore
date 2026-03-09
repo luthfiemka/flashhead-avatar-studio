@@ -1,0 +1,9 @@
+.env
+.env.runtime
+data/
+inputs/
+*.pyc
+__pycache__/
+.vscode
+outputs/
+restapikey.yaml

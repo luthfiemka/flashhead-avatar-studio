@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+.env.runtime
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+data/
+inputs/
+outputs/

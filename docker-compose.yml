@@ -1,0 +1,78 @@
+name: soulx-flashhead
+
+x-soulx-common: &soulx-common
+  build:
+    context: .
+    dockerfile: Dockerfile
+    args:
+      SOULX_REF: ${SOULX_REF:-89448df6a9a68fb534356689803904483db183cd}
+      INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-1}
+      INSTALL_SAGEATTN: ${INSTALL_SAGEATTN:-0}
+  image: soulx-flashhead:a100
+  env_file:
+    - .env
+  environment:
+    CUDA_VISIBLE_DEVICES: ${CUDA_VISIBLE_DEVICES:-0}
+    NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-all}
+    NVIDIA_DRIVER_CAPABILITIES: ${NVIDIA_DRIVER_CAPABILITIES:-compute,utility,video}
+    MODELS_DIR: ${MODELS_DIR:-/workspace/models}
+    OUTPUT_DIR: ${OUTPUT_DIR:-/workspace/outputs}
+    HF_HOME: ${HF_HOME:-/workspace/.cache/huggingface}
+    HUGGINGFACE_HUB_CACHE: ${HUGGINGFACE_HUB_CACHE:-/workspace/.cache/huggingface/hub}
+    HF_TOKEN: ${HF_TOKEN:-}
+    AUTO_DOWNLOAD_MODELS: ${AUTO_DOWNLOAD_MODELS:-0}
+    FLASHHEAD_MODEL_REPO: ${FLASHHEAD_MODEL_REPO:-Soul-AILab/SoulX-FlashHead-1_3B}
+    WAV2VEC_MODEL_REPO: ${WAV2VEC_MODEL_REPO:-facebook/wav2vec2-base-960h}
+    GRADIO_SERVER_NAME: 0.0.0.0
+    GRADIO_SERVER_PORT: 7860
+    GRADIO_ANALYTICS_ENABLED: "False"
+    HF_HUB_ENABLE_HF_TRANSFER: ${HF_HUB_ENABLE_HF_TRANSFER:-1}
+    PYTORCH_CUDA_ALLOC_CONF: ${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
+    TORCH_CUDA_ARCH_LIST: ${TORCH_CUDA_ARCH_LIST:-8.0}
+    NCCL_P2P_DISABLE: ${NCCL_P2P_DISABLE:-0}
+    NCCL_IB_DISABLE: ${NCCL_IB_DISABLE:-0}
+    SOULX_TARGET_FPS: ${SOULX_TARGET_FPS:-30}
+    SOULX_OUTPUT_MODE: ${SOULX_OUTPUT_MODE:-crop_1080}
+    SOULX_OUTPUT_SIZE: ${SOULX_OUTPUT_SIZE:-1080}
+    SOULX_OUTPUT_CRF: ${SOULX_OUTPUT_CRF:-15}
+    SOULX_OUTPUT_PRESET: ${SOULX_OUTPUT_PRESET:-slow}
+    SOULX_OUTPUT_AUDIO_BITRATE: ${SOULX_OUTPUT_AUDIO_BITRATE:-192k}
+    SOULX_USE_FACE_CROP_DEFAULT: ${SOULX_USE_FACE_CROP_DEFAULT:-1}
+    REST_API_KEYS_FILE: /workspace/restapikey.yaml
+    REST_API_HOST: 0.0.0.0
+    REST_API_PORT: 8080
+    REST_OUTPUT_DIR: /opt/SoulX-FlashHead/gradio_results
+    REST_ALLOWED_INPUT_ROOTS: /workspace/inputs,/opt/SoulX-FlashHead/examples
+    REST_REQUEST_TIMEOUT_SEC: ${REST_REQUEST_TIMEOUT_SEC:-0}
+  gpus: all
+  shm_size: "16gb"
+  ipc: host
+  volumes:
+    - ./data/models:/workspace/models
+    - ./data/hf-cache:/workspace/.cache/huggingface
+    - ./data/outputs:/opt/SoulX-FlashHead/gradio_results
+    - ./data/outputs/multigpu:/opt/SoulX-FlashHead/gradio_results_multigpu
+    - ./inputs:/workspace/inputs
+    - ./restapikey.yaml:/workspace/restapikey.yaml:ro
+
+services:
+  app:
+    <<: *soulx-common
+    command: ["gradio"]
+    ports:
+      - "${GRADIO_PUBLISHED_PORT:-47861}:7860"
+    restart: unless-stopped
+
+  prefetch:
+    <<: *soulx-common
+    command: ["download-models"]
+    ports: []
+    restart: "no"
+    profiles: ["download"]
+
+  api:
+    <<: *soulx-common
+    command: ["api"]
+    ports:
+      - "${REST_API_PUBLISHED_PORT:-47862}:8080"
+    restart: unless-stopped
